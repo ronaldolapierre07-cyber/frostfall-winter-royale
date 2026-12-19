@@ -2,7 +2,11 @@
 
 Un mini battle royale d'hiver original, jouable directement dans le navigateur.
 
-**Jouer :** https://ronaldolapierre07-cyber.github.io/frostfall-winter-royale/
+## Télécharger et jouer
+
+1. Télécharge l'archive publique : https://github.com/ronaldolapierre07-cyber/frostfall-winter-royale/archive/refs/heads/main.zip
+2. Décompresse le fichier ZIP.
+3. Ouvre `index.html` dans un navigateur récent.
 
 ## Commandes
 
