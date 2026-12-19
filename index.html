@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Frostfall Royale</title>
+  <link rel="icon" type="image/svg+xml" href="favicon.svg">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <canvas id="game" aria-label="Frostfall Royale"></canvas>
+
+  <main id="menu" class="menu">
+    <div class="logo">
+      <span class="snow">❄</span>
+      <div>
+        <h1>FROSTFALL</h1>
+        <p>WINTER ROYALE</p>
+      </div>
+    </div>
+
+    <section class="panel skin-panel">
+      <h2>CHOISIS TON SKIN</h2>
+      <div id="skins" class="skins"></div>
+    </section>
+
+    <section class="panel mode-panel">
+      <h2>MODE</h2>
+      <button class="mode active" id="winterMode">
+        <span class="mode-icon">❄</span>
+        <span><strong>Fête glacée</strong><small>Solo • 8 joueurs</small></span>
+      </button>
+      <button id="play" class="play">JOUER</button>
+    </section>
+    <aside class="controls-guide">
+      <h2>COMMANDES</h2>
+      <div class="key-row"><kbd>W</kbd><span>AVANCER</span></div>
+      <div class="key-row"><kbd>A</kbd><span>ALLER À GAUCHE</span></div>
+      <div class="key-row"><kbd>S</kbd><span>RECULER</span></div>
+      <div class="key-row"><kbd>D</kbd><span>ALLER À DROITE</span></div>
+      <p>Souris : viser · Clic gauche : tirer · R : recharger</p>
+    </aside>
+  </main>
+
+  <section id="hud" class="hud hidden">
+    <div class="top-left">
+      <div class="alive"><strong id="alive">8</strong><small>JOUEURS</small></div>
+      <div class="storm"><strong id="zone">ZONE</strong><small id="timer">30s</small></div>
+    </div>
+    <div class="weapon-card">
+      <div class="weapon-name" id="weaponName">Aurore AR</div>
+      <div class="ammo"><strong id="ammo">24</strong><small>/ 72</small></div>
+    </div>
+    <div class="health"><div id="healthFill"></div><span id="healthText">100</span></div>
+    <div class="controls-hud"><kbd>W</kbd> AVANCER&nbsp; <kbd>A</kbd> GAUCHE&nbsp; <kbd>S</kbd> RECULER&nbsp; <kbd>D</kbd> DROITE</div>
+  </section>
+
+  <div id="end" class="end hidden">
+    <h1 id="endTitle">VICTOIRE !</h1>
+    <p id="endText"></p>
+    <button id="restart" class="play">REJOUER</button>
+  </div>
+
+  <script src="game.js"></script>
+</body>
+</html>
