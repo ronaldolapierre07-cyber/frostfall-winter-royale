@@ -9,6 +9,18 @@ const skins = [
   { name: 'Pine Scout', color: '#54a84e', light: '#ccf5ab' },
   { name: 'Éclipse', color: '#7658c8', light: '#dcc8ff' }
 ];
+const rarities = [
+  { name: 'COMMUNE', color: '#d8e2eb', multiplier: 1 },
+  { name: 'RARE', color: '#53b8ff', multiplier: 1.35 },
+  { name: 'ÉPIQUE', color: '#c27bff', multiplier: 1.75 },
+  { name: 'LÉGENDAIRE', color: '#ffb536', multiplier: 2.3 }
+];
+const weaponTypes = [
+  { name: 'Aurore AR', damage: 34, magazine: 24, cooldown: .25, ammo: 72 },
+  { name: 'Cryo SMG', damage: 19, magazine: 36, cooldown: .11, ammo: 108 },
+  { name: 'Perceneige', damage: 68, magazine: 6, cooldown: .8, ammo: 24 },
+  { name: 'Avalanche', damage: 52, magazine: 8, cooldown: .65, ammo: 32 }
+];
 let selectedSkin = 0;
 let running = false;
 let keys = {};
@@ -21,6 +33,8 @@ let bullets = [];
 let particles = [];
 let ammo = 24;
 let reserve = 72;
+let equippedWeapon = { ...weaponTypes[0], rarity: rarities[0] };
+let shotCooldown = 0;
 let aimX = innerWidth / 2;
 let aimY = innerHeight / 2;
 const worldProps = [];
@@ -68,6 +82,13 @@ function makeWorld() {
   }
   worldProps.push({ kind: 'bus', x: -180, z: 310, size: 1, angle: -.22 });
   worldProps.push({ kind: 'townhall', x: 180, z: -310, size: 1.4, angle: .15 });
+  const chestSpots = [
+    [-180, -250], [260, -130], [-360, 140],
+    [390, 320], [-40, 510], [580, -430]
+  ];
+  chestSpots.forEach(([x, z]) => worldProps.push({
+    kind: 'chest', x, z, opened: false, size: 1
+  }));
 }
 
 function startGame() {
@@ -79,6 +100,8 @@ function startGame() {
   zoneTime = 30;
   ammo = 24;
   reserve = 72;
+  equippedWeapon = { ...weaponTypes[0], rarity: rarities[0] };
+  shotCooldown = 0;
   bullets = [];
   particles = [];
   player = { x: 0, z: 0, health: 100, angle: 0, speed: 250 };
@@ -101,7 +124,8 @@ document.getElementById('play').onclick = startGame;
 document.getElementById('restart').onclick = startGame;
 addEventListener('keydown', event => {
   keys[event.key.toLowerCase()] = true;
-  if (event.key.toLowerCase() === 'r') reload();
+  if (event.key.toLowerCase() === 'r' && !event.repeat) reload();
+  if (event.key.toLowerCase() === 'e' && !event.repeat) openNearbyChest();
 });
 addEventListener('keyup', event => { keys[event.key.toLowerCase()] = false; });
 canvas.addEventListener('mousemove', event => {
@@ -112,8 +136,8 @@ canvas.addEventListener('mousemove', event => {
 canvas.addEventListener('mousedown', shoot);
 
 function reload() {
-  if (!running || ammo === 24 || reserve === 0) return;
-  const amount = Math.min(24 - ammo, reserve);
+  if (!running || ammo === equippedWeapon.magazine || reserve === 0) return;
+  const amount = Math.min(equippedWeapon.magazine - ammo, reserve);
   ammo += amount;
   reserve -= amount;
   updateHud();
@@ -121,13 +145,17 @@ function reload() {
 
 function shoot() {
   if (!running) return;
+  if (shotCooldown > 0) return;
   if (ammo <= 0) return reload();
+  shotCooldown = equippedWeapon.cooldown;
   ammo--;
-  const spread = (Math.random() - .5) * .035;
+  const spreadSize = equippedWeapon.name === 'Avalanche' ? .16 : equippedWeapon.name === 'Perceneige' ? .006 : .035;
+  const spread = (Math.random() - .5) * spreadSize;
   bullets.push({
     x: player.x, z: player.z,
-    vx: Math.sin(player.angle + spread) * 850,
-    vz: Math.cos(player.angle + spread) * 850,
+    vx: Math.sin(player.angle + spread) * (equippedWeapon.name === 'Perceneige' ? 1400 : 850),
+    vz: Math.cos(player.angle + spread) * (equippedWeapon.name === 'Perceneige' ? 1400 : 850),
+    damage: equippedWeapon.damage * equippedWeapon.rarity.multiplier,
     enemy: false, life: 1.5
   });
   for (let i = 0; i < 4; i++) particles.push({
@@ -137,17 +165,51 @@ function shoot() {
   updateHud();
 }
 
+function openNearbyChest() {
+  if (!running) return;
+  const chest = worldProps
+    .filter(prop => prop.kind === 'chest' && !prop.opened)
+    .map(prop => ({ prop, distance: Math.hypot(prop.x - player.x, prop.z - player.z) }))
+    .filter(item => item.distance < 190)
+    .sort((a, b) => a.distance - b.distance)[0]?.prop;
+  if (!chest) return;
+
+  chest.opened = true;
+  const roll = Math.random();
+  const rarity = rarities[roll < .48 ? 0 : roll < .8 ? 1 : roll < .96 ? 2 : 3];
+  const weapon = weaponTypes[Math.floor(Math.random() * weaponTypes.length)];
+  equippedWeapon = { ...weapon, rarity };
+  ammo = weapon.magazine;
+  reserve = weapon.ammo;
+  for (let i = 0; i < 22; i++) {
+    particles.push({
+      x: chest.x, z: chest.z,
+      vx: (Math.random() - .5) * 180, vz: (Math.random() - .5) * 180,
+      life: .9, color: rarity.color
+    });
+  }
+  updateHud();
+}
+
 function updateHud() {
   document.getElementById('alive').textContent = enemies.length + 1;
   document.getElementById('ammo').textContent = ammo;
   document.querySelector('.ammo small').textContent = `/ ${reserve}`;
+  const weaponLabel = document.getElementById('weaponName');
+  weaponLabel.textContent = `${equippedWeapon.name} • ${equippedWeapon.rarity.name}`;
+  weaponLabel.style.color = equippedWeapon.rarity.color;
   document.getElementById('healthFill').style.width = (player ? Math.max(0, player.health) : 100) + '%';
   document.getElementById('healthText').textContent = player ? Math.max(0, Math.ceil(player.health)) : 100;
+  const nearbyChest = player && worldProps.some(prop =>
+    prop.kind === 'chest' && !prop.opened && Math.hypot(prop.x - player.x, prop.z - player.z) < 190
+  );
+  document.getElementById('chestHint').classList.toggle('hidden', !running || !nearbyChest);
 }
 
 function update(dt) {
   if (!running) return;
   elapsed += dt;
+  shotCooldown = Math.max(0, shotCooldown - dt);
   zoneTime -= dt;
   if (zoneTime <= 0) {
     zoneTime = 30;
@@ -194,7 +256,7 @@ function update(dt) {
       for (const enemy of enemies) {
         if (enemy.health > 0 && Math.hypot(bullet.x - enemy.x, bullet.z - enemy.z) < 38) {
           bullet.life = 0;
-          enemy.health -= 34;
+          enemy.health -= bullet.damage;
         }
       }
     }
@@ -353,6 +415,37 @@ function drawBus(prop) {
   ctx.textAlign = 'left';
 }
 
+function drawChest(chest) {
+  const base = project(chest.x, 0, chest.z);
+  const top = project(chest.x, 3.2, chest.z);
+  if (!base || !top || base.x < -100 || base.x > innerWidth + 100 || base.y < -100 || base.y > innerHeight + 80) return;
+  const scale = base.scale;
+  const w = Math.max(6, scale * 5.2);
+  const h = Math.max(5, base.y - top.y);
+  if (!chest.opened) {
+    ctx.save();
+    ctx.globalAlpha = .2 + Math.sin(elapsed * 3 + chest.x) * .08;
+    ctx.fillStyle = '#ffd56d';
+    ctx.beginPath();
+    ctx.ellipse(base.x, base.y - h * .5, w * 1.6, h * .9, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+  const bodyColor = chest.opened ? '#554b3b' : '#9d6239';
+  polygon([
+    {x:base.x-w,y:base.y-h*.55},{x:base.x+w,y:base.y-h*.55},
+    {x:base.x+w,y:base.y},{x:base.x-w,y:base.y}
+  ], bodyColor);
+  polygon([
+    {x:base.x-w,y:base.y-h*.55},{x:base.x-w*.72,y:base.y-h},
+    {x:base.x+w*.72,y:base.y-h},{x:base.x+w,y:base.y-h*.55}
+  ], chest.opened ? '#6d573f' : '#bd8145');
+  ctx.fillStyle = chest.opened ? '#6c6558' : '#f6cf67';
+  ctx.fillRect(base.x-w*.14, base.y-h*.62, Math.max(2,w*.28), Math.max(3,h*.37));
+  ctx.fillStyle = 'rgba(255,255,255,.55)';
+  ctx.fillRect(base.x-w*.7, base.y-h*.43, Math.max(2,w*.12), Math.max(2,h*.2));
+}
+
 function drawCharacter(actor, isPlayer) {
   const foot = project(actor.x, 0, actor.z);
   const head = project(actor.x, isPlayer ? 5.2 : 4.7, actor.z);
@@ -416,6 +509,7 @@ function draw() {
     if (object.kind === 'pine') drawTree(object);
     else if (object.kind === 'cabin' || object.kind === 'townhall') drawCabin({...object, color:object.color||'#5e8997'});
     else if (object.kind === 'bus') drawBus(object);
+    else if (object.kind === 'chest') drawChest(object);
     else if (object.kind === 'enemy') drawCharacter(object, false);
   }
   drawCharacter(player, true);

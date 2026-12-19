@@ -18,5 +18,8 @@ L'archive complète du projet est également disponible ici : https://github.com
 - Souris : viser
 - Clic gauche : tirer
 - `R` : recharger
+- `E` près d'un coffre : obtenir une arme aléatoire
+
+Les coffres peuvent donner quatre armes avec des raretés commune, rare, épique ou légendaire. Les armes rares font plus de dégâts.
 
 Le jeu utilise ses propres personnages, décors et éléments visuels; il ne reprend pas les ressources propriétaires d'autres jeux.
