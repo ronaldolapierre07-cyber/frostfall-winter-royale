@@ -37,6 +37,8 @@ let equippedWeapon = { ...weaponTypes[0], rarity: rarities[0] };
 let shotCooldown = 0;
 let aimX = innerWidth / 2;
 let aimY = innerHeight / 2;
+let gamepadAimActive = false;
+let previousGamepadButtons = [];
 const worldProps = [];
 const WORLD = 1800;
 
@@ -217,9 +219,40 @@ function update(dt) {
   }
   document.getElementById('timer').textContent = Math.ceil(zoneTime) + 's';
 
-  player.angle = Math.atan2(aimX - innerWidth / 2, innerHeight * .72 - aimY);
-  let forward = (keys.w || keys.arrowup ? 1 : 0) - (keys.s || keys.arrowdown ? 1 : 0);
-  let side = (keys.d || keys.arrowright ? 1 : 0) - (keys.a || keys.arrowleft ? 1 : 0);
+  const gamepad = [...(navigator.getGamepads?.() || [])].find(pad => pad?.connected);
+  const deadzone = 0.18;
+  let stickForward = 0;
+  let stickSide = 0;
+  gamepadAimActive = false;
+  if (gamepad) {
+    const leftX = gamepad.axes[0] || 0;
+    const leftY = gamepad.axes[1] || 0;
+    stickSide = Math.abs(leftX) > deadzone ? leftX : 0;
+    stickForward = Math.abs(leftY) > deadzone ? -leftY : 0;
+
+    const rightX = gamepad.axes[2] || 0;
+    const rightY = gamepad.axes[3] || 0;
+    if (Math.hypot(rightX, rightY) > deadzone) {
+      player.angle = Math.atan2(rightX, -rightY);
+      gamepadAimActive = true;
+    }
+
+    if (gamepad.buttons[7]?.pressed) shoot();
+    if (gamepad.buttons[2]?.pressed && !previousGamepadButtons[2]) reload();
+    if (gamepad.buttons[3]?.pressed && !previousGamepadButtons[3]) openNearbyChest();
+    previousGamepadButtons = gamepad.buttons.map(button => button.pressed);
+  } else {
+    previousGamepadButtons = [];
+  }
+  if (!gamepadAimActive) {
+    player.angle = Math.atan2(aimX - innerWidth / 2, innerHeight * .72 - aimY);
+  }
+  let forward = Math.max(-1, Math.min(1,
+    (keys.w || keys.arrowup ? 1 : 0) - (keys.s || keys.arrowdown ? 1 : 0) + stickForward
+  ));
+  let side = Math.max(-1, Math.min(1,
+    (keys.d || keys.arrowright ? 1 : 0) - (keys.a || keys.arrowleft ? 1 : 0) + stickSide
+  ));
   const moveLength = Math.hypot(forward, side) || 1;
   const fx = Math.sin(player.angle), fz = Math.cos(player.angle);
   const rx = Math.cos(player.angle), rz = -Math.sin(player.angle);

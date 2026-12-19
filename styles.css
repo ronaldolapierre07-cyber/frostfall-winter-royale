@@ -174,6 +174,7 @@ kbd {
   font: bold 12px Arial, sans-serif;
 }
 .controls-guide p { max-width: 230px; margin: 10px 0 0; color: rgba(255,255,255,.8); font: 11px/1.4 Arial,sans-serif; }
+.controls-guide p + p { color: #b7f4ff; }
 
 .play {
   width: 100%;
@@ -255,6 +256,16 @@ kbd {
   letter-spacing: .5px;
 }
 .controls-hud kbd { min-width: 18px; height: 18px; margin-right: 2px; font-size: 10px; }
+.gamepad-hud {
+  position: absolute;
+  left: 24px;
+  bottom: 96px;
+  padding: 7px 10px;
+  border-radius: 6px;
+  background: rgba(8,29,56,.72);
+  font: bold 10px Arial,sans-serif;
+  letter-spacing: .3px;
+}
 .chest-hint {
   position: absolute;
   left: 50%;

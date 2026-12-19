@@ -19,6 +19,7 @@ L'archive complète du projet est également disponible ici : https://github.com
 - Clic gauche : tirer
 - `R` : recharger
 - `E` près d'un coffre : obtenir une arme aléatoire
+- Manette : stick gauche pour bouger, stick droit pour viser, gâchette droite pour tirer, `X` pour recharger, `Y` pour ouvrir un coffre
 
 Les coffres peuvent donner quatre armes avec des raretés commune, rare, épique ou légendaire. Les armes rares font plus de dégâts.
 
