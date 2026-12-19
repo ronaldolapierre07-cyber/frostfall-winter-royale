@@ -232,6 +232,10 @@ const contentTypes = {
 
 const server = http.createServer(async (request, response) => {
   const url = new URL(request.url, `http://${request.headers.host || 'localhost'}`);
+  if (request.method === 'GET' && url.pathname === '/healthz') {
+    response.writeHead(200, { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store' });
+    return response.end('ok');
+  }
   if (url.pathname.startsWith('/api/')) return handleApi(request, response, url);
 
   const requested = url.pathname === '/' ? '/Frostfall.html' : decodeURIComponent(url.pathname);

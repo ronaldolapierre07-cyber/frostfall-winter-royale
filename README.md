@@ -10,13 +10,15 @@ Télécharge `Frostfall.html` depuis la dernière version publique et ouvre le f
 
 Le salon permet de choisir un pseudo Frostfall, de chercher les joueurs connectés, d'inviter un joueur dans un groupe de deux et de démarrer la partie en équipe. Les deux joueurs doivent se connecter au même serveur public.
 
-Pour lancer le serveur de salon :
+### Déployer le salon publiquement
 
-1. Installe Node.js 18 ou plus récent sur la machine qui héberge le jeu.
-2. Dans ce dossier, lance `node server.js`.
-3. Ouvre `http://localhost:4173` pour jouer localement. Pour inviter un ami à distance, le serveur doit être accessible à travers une adresse HTTPS publique.
+1. Connecte le dépôt GitHub à Render et crée un nouveau Blueprint depuis ce dépôt.
+2. Render lit `render.yaml`, construit et démarre le serveur; attends que le déploiement indique qu'il est prêt.
+3. Ouvre l'adresse HTTPS fournie par Render et envoie-la à ton ami.
 
-Le serveur garde les joueurs connectés et les salons en mémoire; ils sont réinitialisés au redémarrage.
+Pour tester localement, installe Node.js 18 ou plus récent, puis lance `npm start` dans ce dossier et ouvre `http://localhost:4173`.
+
+Le serveur garde les joueurs connectés et les salons en mémoire; ils sont réinitialisés au redémarrage. L'offre gratuite peut mettre le service en veille lorsqu'il n'est pas utilisé.
 
 L'archive complète du projet : https://github.com/ronaldolapierre07-cyber/frostfall-winter-royale/archive/refs/heads/main.zip
 
