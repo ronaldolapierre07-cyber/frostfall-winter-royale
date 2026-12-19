@@ -12,7 +12,7 @@ Le salon permet de choisir un pseudo Frostfall, de chercher les joueurs connect�
 
 ### Déployer le salon publiquement
 
-1. Connecte le dépôt GitHub à Render et crée un nouveau Blueprint depuis ce dépôt.
+1. Clique sur [Déployer Frostfall sur Render](https://render.com/deploy?repo=https%3A%2F%2Fgithub.com%2Fronaldolapierre07-cyber%2Ffrostfall-winter-royale) et autorise Render à lire le dépôt public.
 2. Render lit `render.yaml`, construit et démarre le serveur; attends que le déploiement indique qu'il est prêt.
 3. Ouvre l'adresse HTTPS fournie par Render et envoie-la à ton ami.
 
