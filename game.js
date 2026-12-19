@@ -39,6 +39,15 @@ let aimX = innerWidth / 2;
 let aimY = innerHeight / 2;
 let gamepadAimActive = false;
 let previousGamepadButtons = [];
+let onlineClient = null;
+let onlineParty = null;
+let onlineTeammate = null;
+let onlineMatch = false;
+let onlinePollTimer = null;
+let lastPositionSent = 0;
+let positionRequestPending = false;
+const pendingInvites = new Map();
+let searchTimer = null;
 const worldProps = [];
 const WORLD = 1800;
 
@@ -93,8 +102,10 @@ function makeWorld() {
   }));
 }
 
-function startGame() {
+function startGame(isOnline = false) {
   running = true;
+  onlineMatch = isOnline;
+  onlineTeammate = null;
   menu.classList.add('hidden');
   endScreen.classList.add('hidden');
   hud.classList.remove('hidden');
@@ -122,8 +133,8 @@ function startGame() {
   updateHud();
 }
 
-document.getElementById('play').onclick = startGame;
-document.getElementById('restart').onclick = startGame;
+document.getElementById('play').onclick = () => startGame(false);
+document.getElementById('restart').onclick = () => startGame(false);
 addEventListener('keydown', event => {
   keys[event.key.toLowerCase()] = true;
   if (event.key.toLowerCase() === 'r' && !event.repeat) reload();
@@ -136,6 +147,241 @@ canvas.addEventListener('mousemove', event => {
   if (player) player.angle = Math.atan2(event.clientX - innerWidth / 2, innerHeight * .72 - event.clientY);
 });
 canvas.addEventListener('mousedown', shoot);
+
+function getClientId() {
+  return crypto.randomUUID();
+}
+
+async function lobbyRequest(path, body) {
+  const response = await fetch(path, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body)
+  });
+  const result = await response.json();
+  if (!response.ok) throw new Error(result.error || 'Impossible de contacter le salon.');
+  return result;
+}
+
+function setLobbyMessage(message) {
+  document.getElementById('onlineStatus').textContent = message;
+  document.getElementById('profileStatus').textContent = onlineClient ? '' : message;
+}
+
+function renderParty() {
+  const root = document.getElementById('partyMembers');
+  root.replaceChildren();
+  const createButton = document.getElementById('createParty');
+  const startButton = document.getElementById('startOnline');
+  const hasParty = Boolean(onlineParty);
+  createButton.classList.toggle('hidden', hasParty);
+  startButton.classList.toggle('hidden', !hasParty);
+
+  if (!onlineParty) {
+    startButton.disabled = true;
+    return;
+  }
+  for (const member of onlineParty.members) {
+    const row = document.createElement('div');
+    row.className = 'lobby-player';
+    const name = document.createElement('span');
+    name.textContent = member.name;
+    const status = document.createElement('span');
+    status.className = 'player-state';
+    status.textContent = member.id === onlineParty.ownerId ? 'CHEF' : 'ÉQUIPE';
+    row.append(name, status);
+    root.appendChild(row);
+  }
+  const isLeader = onlineParty.ownerId === onlineClient?.id;
+  startButton.disabled = !isLeader || onlineParty.members.length < 2 || onlineParty.started;
+  startButton.textContent = onlineParty.started ? 'PARTIE EN COURS' : 'LANCER EN ÉQUIPE';
+  document.getElementById('createParty').disabled = hasParty;
+}
+
+function renderSearchResults(players) {
+  const root = document.getElementById('playerResults');
+  root.replaceChildren();
+  for (const player of players) {
+    const row = document.createElement('div');
+    row.className = 'lobby-player';
+    const name = document.createElement('span');
+    name.textContent = player.name;
+    const button = document.createElement('button');
+    button.textContent = player.available ? 'INVITER' : 'INDISPONIBLE';
+    button.disabled = !player.available || !onlineParty || onlineParty.members.length >= 2;
+    button.addEventListener('click', async () => {
+      button.disabled = true;
+      try {
+        await lobbyRequest('/api/party/invite', { id: onlineClient.id, targetId: player.id });
+        button.textContent = 'INVITATION ENVOYÉE';
+        setLobbyMessage(`Invitation envoyée à ${player.name}.`);
+      } catch (error) {
+        button.disabled = false;
+        setLobbyMessage(error.message);
+      }
+    });
+    row.append(name, button);
+    root.appendChild(row);
+  }
+}
+
+function renderInvites() {
+  const root = document.getElementById('incomingInvites');
+  root.replaceChildren();
+  for (const [roomId, invite] of pendingInvites) {
+    const row = document.createElement('div');
+    row.className = 'lobby-player';
+    const label = document.createElement('span');
+    label.textContent = `${invite.inviterName} t’invite`;
+    const accept = document.createElement('button');
+    accept.textContent = 'ACCEPTER';
+    accept.addEventListener('click', async () => {
+      accept.disabled = true;
+      try {
+        const result = await lobbyRequest('/api/party/respond', {
+          id: onlineClient.id,
+          roomId,
+          inviterId: invite.inviterId,
+          accept: true
+        });
+        onlineParty = result.party;
+        pendingInvites.delete(roomId);
+        renderParty();
+        renderInvites();
+        setLobbyMessage('Tu as rejoint le groupe.');
+      } catch (error) {
+        setLobbyMessage(error.message);
+        pendingInvites.delete(roomId);
+        renderInvites();
+      }
+    });
+    row.append(label, accept);
+    root.appendChild(row);
+  }
+}
+
+function handleLobbyEvents(events) {
+  for (const event of events) {
+    if (event.type === 'invite') {
+      pendingInvites.set(event.roomId, event);
+      renderInvites();
+      setLobbyMessage(`${event.inviterName} t’invite dans son groupe.`);
+    } else if (event.type === 'invite_declined') {
+      setLobbyMessage(`${event.name} a refusé l’invitation.`);
+    } else if (event.type === 'party_update') {
+      onlineParty = event.party;
+      renderParty();
+      setLobbyMessage('Le groupe a été mis à jour.');
+    } else if (event.type === 'party_closed') {
+      onlineParty = null;
+      renderParty();
+      setLobbyMessage('Le chef a quitté le groupe.');
+    } else if (event.type === 'match_start') {
+      onlineParty = event.party;
+      renderParty();
+      if (!running) startGame(true);
+    }
+  }
+}
+
+async function pollLobby() {
+  if (!onlineClient) return;
+  try {
+    const response = await fetch(`/api/poll?id=${encodeURIComponent(onlineClient.id)}`, { cache: 'no-store' });
+    const result = await response.json();
+    if (!response.ok) throw new Error(result.error || 'Connexion au salon perdue.');
+    onlineParty = result.party;
+    handleLobbyEvents(result.events);
+    if (onlineParty?.started && !running) startGame(true);
+    if (onlineMatch && onlineParty?.started) {
+      onlineTeammate = onlineParty.members.find(member => member.id !== onlineClient.id) || null;
+    } else {
+      onlineTeammate = null;
+    }
+    renderParty();
+    const search = document.getElementById('searchPlayer').value.trim();
+    if (search.length >= 2 && !onlineParty?.started) await searchPlayers(search);
+  } catch (error) {
+    setLobbyMessage(error.message);
+  } finally {
+    if (onlineClient) {
+      onlinePollTimer = setTimeout(pollLobby, onlineMatch ? 250 : 1200);
+    }
+  }
+}
+
+async function searchPlayers(query) {
+  if (!onlineClient || query.length < 2) {
+    renderSearchResults([]);
+    return;
+  }
+  try {
+    const result = await lobbyRequest('/api/search', { id: onlineClient.id, query });
+    renderSearchResults(result.players);
+  } catch (error) {
+    setLobbyMessage(error.message);
+  }
+}
+
+document.getElementById('connectOnline').addEventListener('click', async () => {
+  const input = document.getElementById('playerName');
+  const name = input.value.trim();
+  if (name.length < 3) {
+    setLobbyMessage('Choisis un pseudo de 3 à 20 caractères.');
+    return;
+  }
+  if (location.protocol === 'file:') {
+    setLobbyMessage('Le salon en ligne doit être ouvert depuis son site web.');
+    return;
+  }
+  const button = document.getElementById('connectOnline');
+  button.disabled = true;
+  try {
+    onlineClient = { id: getClientId(), name };
+    await lobbyRequest('/api/connect', onlineClient);
+    document.getElementById('profileStatus').textContent = '';
+    document.getElementById('profileSetup').classList.add('hidden');
+    document.getElementById('lobbySetup').classList.remove('hidden');
+    setLobbyMessage(`Connecté comme ${name}. Crée un groupe ou cherche un joueur.`);
+    if (onlinePollTimer) clearTimeout(onlinePollTimer);
+    pollLobby();
+  } catch (error) {
+    onlineClient = null;
+    button.disabled = false;
+    setLobbyMessage(error.message);
+  }
+});
+
+document.getElementById('playerName').addEventListener('keydown', event => {
+  if (event.key === 'Enter') document.getElementById('connectOnline').click();
+});
+document.getElementById('searchPlayer').addEventListener('input', event => {
+  clearTimeout(searchTimer);
+  const query = event.target.value.trim();
+  searchTimer = setTimeout(() => searchPlayers(query), 250);
+});
+document.getElementById('createParty').addEventListener('click', async () => {
+  if (!onlineClient) return;
+  try {
+    const result = await lobbyRequest('/api/party/create', { id: onlineClient.id });
+    onlineParty = result.party;
+    renderParty();
+    setLobbyMessage('Groupe créé. Cherche le pseudo de ton ami pour l’inviter.');
+  } catch (error) {
+    setLobbyMessage(error.message);
+  }
+});
+document.getElementById('startOnline').addEventListener('click', async () => {
+  if (!onlineClient) return;
+  try {
+    const result = await lobbyRequest('/api/party/start', { id: onlineClient.id });
+    onlineParty = result.party;
+    renderParty();
+    startGame(true);
+  } catch (error) {
+    setLobbyMessage(error.message);
+  }
+});
 
 function reload() {
   if (!running || ammo === equippedWeapon.magazine || reserve === 0) return;
@@ -260,6 +506,9 @@ function update(dt) {
   player.z += (fz * forward + rz * side) / moveLength * player.speed * dt;
   player.x = Math.max(-WORLD + 30, Math.min(WORLD - 30, player.x));
   player.z = Math.max(-WORLD + 30, Math.min(WORLD - 30, player.z));
+  if (onlineMatch && onlineClient && Date.now() - lastPositionSent >= 250 && !positionRequestPending) {
+    sendOnlinePosition();
+  }
 
   for (const enemy of enemies) {
     const dx = player.x - enemy.x, dz = player.z - enemy.z;
@@ -312,12 +561,32 @@ function update(dt) {
 
 function finish(win) {
   running = false;
+  if (onlineMatch && onlineClient) {
+    lobbyRequest('/api/party/leave', { id: onlineClient.id })
+      .then(() => { onlineParty = null; onlineMatch = false; renderParty(); })
+      .catch(error => setLobbyMessage(error.message));
+  }
   hud.classList.add('hidden');
   endScreen.classList.remove('hidden');
   document.getElementById('endTitle').textContent = win ? 'VICTOIRE !' : 'ÉLIMINÉ';
   document.getElementById('endText').textContent = win
     ? `Fête glacée remportée en ${Math.floor(elapsed)} secondes.`
     : `Tu as éliminé ${7 - enemies.length} joueur${7 - enemies.length > 1 ? 's' : ''}.`;
+}
+
+async function sendOnlinePosition() {
+  positionRequestPending = true;
+  lastPositionSent = Date.now();
+  try {
+    await lobbyRequest('/api/position', {
+      id: onlineClient.id,
+      position: { x: player.x, z: player.z, health: player.health, angle: player.angle }
+    });
+  } catch (error) {
+    setLobbyMessage(error.message);
+  } finally {
+    positionRequestPending = false;
+  }
 }
 
 let camera = { x: 0, z: -8, yaw: 0, pitch: .31 };
@@ -504,6 +773,13 @@ function drawCharacter(actor, isPlayer) {
   ctx.fillRect(foot.x+width*.22, foot.y-height*.68, width*1.25, Math.max(2, width*.17));
   ctx.fillStyle = '#baf5ff';
   ctx.fillRect(foot.x+width*1.3, foot.y-height*.69, Math.max(2,width*.2), Math.max(2,width*.19));
+  if (!isPlayer && actor.name) {
+    ctx.fillStyle = '#fff';
+    ctx.font = `bold ${Math.max(9, width * .55)}px Arial`;
+    ctx.textAlign = 'center';
+    ctx.fillText(actor.name, foot.x, head.y - 14);
+    ctx.textAlign = 'left';
+  }
   if (!isPlayer) {
     ctx.fillStyle = 'rgba(8,29,56,.85)';
     ctx.fillRect(foot.x-width, head.y-8, width*2, 4);
@@ -537,13 +813,20 @@ function draw() {
   drawGround();
   const drawables = worldProps.map(prop => ({...prop, distance: Math.hypot(prop.x-player.x,prop.z-player.z)}))
     .concat(enemies.map(enemy => ({...enemy,kind:'enemy',distance:Math.hypot(enemy.x-player.x,enemy.z-player.z)})))
+    .concat(onlineTeammate?.position ? [{
+      ...onlineTeammate.position,
+      name: onlineTeammate.name,
+      color: '#62e4ed',
+      kind: 'teammate',
+      distance: Math.hypot(onlineTeammate.position.x-player.x, onlineTeammate.position.z-player.z)
+    }] : [])
     .sort((a,b) => b.distance-a.distance);
   for (const object of drawables) {
     if (object.kind === 'pine') drawTree(object);
     else if (object.kind === 'cabin' || object.kind === 'townhall') drawCabin({...object, color:object.color||'#5e8997'});
     else if (object.kind === 'bus') drawBus(object);
     else if (object.kind === 'chest') drawChest(object);
-    else if (object.kind === 'enemy') drawCharacter(object, false);
+    else if (object.kind === 'enemy' || object.kind === 'teammate') drawCharacter(object, false);
   }
   drawCharacter(player, true);
   for (const bullet of bullets) {

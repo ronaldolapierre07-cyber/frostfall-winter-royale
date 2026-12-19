@@ -30,7 +30,26 @@
         <span class="mode-icon">❄</span>
         <span><strong>Fête glacée</strong><small>Solo • 8 joueurs</small></span>
       </button>
-      <button id="play" class="play">JOUER</button>
+      <button id="play" class="play">JOUER EN SOLO</button>
+      <div class="online-lobby">
+        <h2>GROUPE EN LIGNE</h2>
+        <div id="profileSetup">
+          <label for="playerName">TON PSEUDO FROSTFALL</label>
+          <input id="playerName" maxlength="20" autocomplete="nickname" placeholder="Choisis ton pseudo">
+          <button id="connectOnline" class="lobby-button">ENTRER DANS LE SALON</button>
+          <p id="profileStatus" class="profile-status"></p>
+        </div>
+        <div id="lobbySetup" class="hidden">
+          <p id="onlineStatus">Connecté au salon</p>
+          <div class="party-members" id="partyMembers"></div>
+          <button id="createParty" class="lobby-button">CRÉER UN GROUPE</button>
+          <label for="searchPlayer">CHERCHER UN JOUEUR EN LIGNE</label>
+          <input id="searchPlayer" maxlength="20" placeholder="Pseudo du joueur">
+          <div id="playerResults" class="player-results"></div>
+          <div id="incomingInvites" class="incoming-invites"></div>
+          <button id="startOnline" class="play" disabled>LANCER EN ÉQUIPE</button>
+        </div>
+      </div>
     </section>
     <aside class="controls-guide">
       <h2>COMMANDES</h2>
