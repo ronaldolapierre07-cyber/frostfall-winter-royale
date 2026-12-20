@@ -1,0 +1,18 @@
+{
+  "name": "Frostfall Royale",
+  "short_name": "Frostfall",
+  "description": "Jeu battle royale hivernal original",
+  "start_url": "./",
+  "display": "standalone",
+  "orientation": "landscape",
+  "background_color": "#9fd7ea",
+  "theme_color": "#1687ce",
+  "icons": [
+    {
+      "src": "favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}

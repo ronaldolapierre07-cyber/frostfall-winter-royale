@@ -37,6 +37,8 @@ let equippedWeapon = { ...weaponTypes[0], rarity: rarities[0] };
 let shotCooldown = 0;
 let aimX = innerWidth / 2;
 let aimY = innerHeight / 2;
+let mobileMove = { x: 0, y: 0 };
+let mobileFiring = false;
 let gamepadAimActive = false;
 let previousGamepadButtons = [];
 let onlineClient = null;
@@ -105,6 +107,7 @@ function makeWorld() {
 function startGame(isOnline = false) {
   running = true;
   onlineMatch = isOnline;
+  document.getElementById('mobileControls').classList.remove('hidden');
   onlineTeammate = null;
   menu.classList.add('hidden');
   endScreen.classList.add('hidden');
@@ -147,6 +150,85 @@ canvas.addEventListener('mousemove', event => {
   if (player) player.angle = Math.atan2(event.clientX - innerWidth / 2, innerHeight * .72 - event.clientY);
 });
 canvas.addEventListener('mousedown', shoot);
+
+const moveStick = document.getElementById('moveStick');
+const moveKnob = document.getElementById('moveKnob');
+let movePointerId = null;
+
+function updateMoveStick(event) {
+  const rect = moveStick.getBoundingClientRect();
+  const centerX = rect.left + rect.width / 2;
+  const centerY = rect.top + rect.height / 2;
+  let dx = event.clientX - centerX;
+  let dy = event.clientY - centerY;
+  const radius = rect.width * .34;
+  const distance = Math.hypot(dx, dy);
+  if (distance > radius) {
+    dx = dx / distance * radius;
+    dy = dy / distance * radius;
+  }
+  moveKnob.style.transform = `translate(${dx}px, ${dy}px)`;
+  mobileMove.x = dx / radius;
+  mobileMove.y = -dy / radius;
+}
+
+moveStick.addEventListener('pointerdown', event => {
+  movePointerId = event.pointerId;
+  moveStick.setPointerCapture(event.pointerId);
+  updateMoveStick(event);
+});
+moveStick.addEventListener('pointermove', event => {
+  if (event.pointerId === movePointerId) updateMoveStick(event);
+});
+function resetMoveStick(event) {
+  if (event.pointerId !== movePointerId) return;
+  movePointerId = null;
+  mobileMove.x = 0;
+  mobileMove.y = 0;
+  moveKnob.style.transform = 'translate(0, 0)';
+}
+moveStick.addEventListener('pointerup', resetMoveStick);
+moveStick.addEventListener('pointercancel', resetMoveStick);
+
+const fireButton = document.getElementById('fireButton');
+fireButton.addEventListener('pointerdown', event => {
+  event.preventDefault();
+  fireButton.setPointerCapture(event.pointerId);
+  mobileFiring = true;
+  shoot();
+});
+fireButton.addEventListener('pointerup', () => { mobileFiring = false; });
+fireButton.addEventListener('pointercancel', () => { mobileFiring = false; });
+
+document.getElementById('reloadButton').addEventListener('pointerdown', event => {
+  event.preventDefault();
+  reload();
+});
+document.getElementById('chestButton').addEventListener('pointerdown', event => {
+  event.preventDefault();
+  openNearbyChest();
+});
+
+function updateTouchAim(event) {
+  const touch = event.touches[0];
+  if (!touch) return;
+  aimX = touch.clientX;
+  aimY = touch.clientY;
+}
+canvas.addEventListener('touchstart', event => {
+  if (!running) return;
+  event.preventDefault();
+  updateTouchAim(event);
+  mobileFiring = true;
+  shoot();
+}, { passive: false });
+canvas.addEventListener('touchmove', event => {
+  if (!running) return;
+  event.preventDefault();
+  updateTouchAim(event);
+}, { passive: false });
+canvas.addEventListener('touchend', () => { mobileFiring = false; });
+canvas.addEventListener('touchcancel', () => { mobileFiring = false; });
 
 function getClientId() {
   return crypto.randomUUID();
@@ -458,6 +540,7 @@ function update(dt) {
   if (!running) return;
   elapsed += dt;
   shotCooldown = Math.max(0, shotCooldown - dt);
+  if (mobileFiring) shoot();
   zoneTime -= dt;
   if (zoneTime <= 0) {
     zoneTime = 30;
@@ -494,10 +577,10 @@ function update(dt) {
     player.angle = Math.atan2(aimX - innerWidth / 2, innerHeight * .72 - aimY);
   }
   let forward = Math.max(-1, Math.min(1,
-    (keys.w || keys.arrowup ? 1 : 0) - (keys.s || keys.arrowdown ? 1 : 0) + stickForward
+    (keys.w || keys.arrowup ? 1 : 0) - (keys.s || keys.arrowdown ? 1 : 0) + stickForward + mobileMove.y
   ));
   let side = Math.max(-1, Math.min(1,
-    (keys.d || keys.arrowright ? 1 : 0) - (keys.a || keys.arrowleft ? 1 : 0) + stickSide
+    (keys.d || keys.arrowright ? 1 : 0) - (keys.a || keys.arrowleft ? 1 : 0) + stickSide + mobileMove.x
   ));
   const moveLength = Math.hypot(forward, side) || 1;
   const fx = Math.sin(player.angle), fz = Math.cos(player.angle);
@@ -561,6 +644,8 @@ function update(dt) {
 
 function finish(win) {
   running = false;
+  mobileFiring = false;
+  document.getElementById('mobileControls').classList.add('hidden');
   if (onlineMatch && onlineClient) {
     lobbyRequest('/api/party/leave', { id: onlineClient.id })
       .then(() => { onlineParty = null; onlineMatch = false; renderParty(); })
@@ -863,5 +948,9 @@ function loop(timestamp) {
   update(dt);
   draw();
   requestAnimationFrame(loop);
+
+  if ('serviceWorker' in navigator && location.protocol !== 'file:') {
+    navigator.serviceWorker.register('./sw.js').catch(() => {});
+  }
 }
 requestAnimationFrame(loop);

@@ -4,6 +4,10 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Frostfall Royale</title>
+  <meta name="theme-color" content="#1687ce">
+  <link rel="manifest" href="manifest.webmanifest">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <link rel="icon" type="image/svg+xml" href="favicon.svg">
   <link rel="stylesheet" href="styles.css">
 </head>
@@ -76,6 +80,14 @@
     <div class="gamepad-hud">🎮 Stick gauche : bouger · droit : viser · RT : tirer · X : recharger · Y : coffre</div>
     <div id="chestHint" class="chest-hint hidden"><kbd>E</kbd> OUVRIR LE COFFRE</div>
   </section>
+  <div id="mobileControls" class="mobile-controls hidden" aria-label="Commandes tactiles">
+    <div id="moveStick" class="move-stick">
+      <div id="moveKnob" class="move-knob"></div>
+    </div>
+    <button id="chestButton" class="mobile-action chest-action" type="button">COFFRE</button>
+    <button id="reloadButton" class="mobile-action reload-action" type="button">R</button>
+    <button id="fireButton" class="mobile-action fire-action" type="button">TIRER</button>
+  </div>
 
   <div id="end" class="end hidden">
     <h1 id="endTitle">VICTOIRE !</h1>

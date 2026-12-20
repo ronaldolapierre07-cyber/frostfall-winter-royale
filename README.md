@@ -20,6 +20,10 @@ Pour tester localement, installe Node.js 18 ou plus récent, puis lance `npm sta
 
 Le serveur garde les joueurs connectés et les salons en mémoire; ils sont réinitialisés au redémarrage. L'offre gratuite peut mettre le service en veille lorsqu'il n'est pas utilisé.
 
+## Téléphone
+
+Sur Android ou iPhone, ouvre le lien HTTPS du jeu en mode portrait ou paysage. Le mouvement utilise le joystick gauche, viser et tirer se font sur le côté droit, et les boutons permettent de recharger ou d'ouvrir un coffre. Pour installer l'application, utilise « Ajouter à l'écran d'accueil » dans le navigateur.
+
 L'archive complète du projet : https://github.com/ronaldolapierre07-cyber/frostfall-winter-royale/archive/refs/heads/main.zip
 
 ## Commandes

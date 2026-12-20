@@ -4,6 +4,10 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Frostfall Royale</title>
+  <meta name="theme-color" content="#1687ce">
+  <link rel="manifest" href="manifest.webmanifest">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <style>
 :root {
   --cyan: #66dcff;
@@ -334,6 +338,7 @@ kbd {
   font: bold 10px Arial,sans-serif;
   letter-spacing: .3px;
 }
+.mobile-controls { display: none; }
 .chest-hint {
   position: absolute;
   left: 50%;
@@ -362,13 +367,90 @@ kbd {
 .end .play { max-width: 260px; justify-self: center; }
 
 @media (max-width: 720px) {
-  .menu { overflow-y: auto; padding: 20px; grid-template-columns: 1fr; grid-template-rows: auto 1fr auto; }
+  .menu { overflow-y: auto; padding: 16px; grid-template-columns: 1fr; grid-template-rows: auto 1fr auto; }
   .mode-panel { grid-column: 1; grid-row: 3; margin-bottom: 10px; }
   .skin-panel { grid-row: 2; align-self: end; margin-bottom: 18px; }
-  .controls-guide { left: 20px; top: 110px; transform: scale(.85); transform-origin: top left; }
+  .controls-guide { display: none; }
+  .logo h1 { font-size: 38px; }
+  .logo p { letter-spacing: 4px; }
+  .snow { font-size: 46px; }
+  .online-lobby { max-height: 42vh; overflow-y: auto; }
   .skin { width: 86px; height: 120px; }
   .skin::before { left: 23px; }
   .skin::after { left: 25px; }
+  .hud { padding: 10px; }
+  .alive, .storm { height: 48px; min-width: 72px; }
+  .weapon-card { right: 10px; bottom: 118px; width: 210px; height: 68px; padding: 10px; }
+  .health { left: 10px; bottom: 118px; width: 220px; }
+  .controls-hud, .gamepad-hud { display: none; }
+  .mobile-controls { position: fixed; inset: 0; z-index: 20; display: block; pointer-events: none; }
+  .move-stick {
+    position: absolute; left: 16px; bottom: 18px;
+    width: 116px; height: 116px;
+    border: 3px solid rgba(255,255,255,.48); border-radius: 50%;
+    background: rgba(8,29,56,.38); pointer-events: auto; touch-action: none;
+  }
+  .move-knob {
+    position: absolute; left: 38px; top: 38px;
+    width: 40px; height: 40px;
+    border: 2px solid rgba(255,255,255,.8); border-radius: 50%;
+    background: rgba(102,220,255,.72);
+  }
+  .mobile-action {
+    position: absolute; border: 2px solid rgba(255,255,255,.72); border-radius: 50%;
+    color: white; background: rgba(8,29,56,.72);
+    font: bold 13px Arial,sans-serif; pointer-events: auto; touch-action: none;
+  }
+  .fire-action { right: 16px; bottom: 18px; width: 92px; height: 92px; background: rgba(208,76,76,.82); }
+  .reload-action { right: 116px; bottom: 24px; width: 58px; height: 58px; }
+  .chest-action { right: 104px; bottom: 108px; width: 76px; height: 54px; border-radius: 14px; }
+}
+
+@media (hover: none), (pointer: coarse) {
+  .mobile-controls {
+    position: fixed;
+    inset: 0;
+    z-index: 20;
+    display: block;
+    pointer-events: none;
+  }
+  .move-stick {
+    position: absolute;
+    left: 28px;
+    bottom: 28px;
+    width: 116px;
+    height: 116px;
+    border: 3px solid rgba(255,255,255,.48);
+    border-radius: 50%;
+    background: rgba(8,29,56,.38);
+    pointer-events: auto;
+    touch-action: none;
+  }
+  .move-knob {
+    position: absolute;
+    left: 38px;
+    top: 38px;
+    width: 40px;
+    height: 40px;
+    border: 2px solid rgba(255,255,255,.8);
+    border-radius: 50%;
+    background: rgba(102,220,255,.72);
+    box-shadow: 0 4px 12px rgba(0,0,0,.22);
+  }
+  .mobile-action {
+    position: absolute;
+    border: 2px solid rgba(255,255,255,.72);
+    border-radius: 50%;
+    color: white;
+    background: rgba(8,29,56,.72);
+    box-shadow: 0 5px 16px rgba(0,0,0,.22);
+    font: bold 13px Arial,sans-serif;
+    pointer-events: auto;
+    touch-action: none;
+  }
+  .fire-action { right: 24px; bottom: 28px; width: 92px; height: 92px; background: rgba(208,76,76,.82); }
+  .reload-action { right: 128px; bottom: 34px; width: 58px; height: 58px; }
+  .chest-action { right: 112px; bottom: 118px; width: 76px; height: 54px; border-radius: 14px; }
 }
 
   </style>
@@ -442,6 +524,14 @@ kbd {
     <div class="gamepad-hud">🎮 Stick gauche : bouger · droit : viser · RT : tirer · X : recharger · Y : coffre</div>
     <div id="chestHint" class="chest-hint hidden"><kbd>E</kbd> OUVRIR LE COFFRE</div>
   </section>
+  <div id="mobileControls" class="mobile-controls hidden" aria-label="Commandes tactiles">
+    <div id="moveStick" class="move-stick">
+      <div id="moveKnob" class="move-knob"></div>
+    </div>
+    <button id="chestButton" class="mobile-action chest-action" type="button">COFFRE</button>
+    <button id="reloadButton" class="mobile-action reload-action" type="button">R</button>
+    <button id="fireButton" class="mobile-action fire-action" type="button">TIRER</button>
+  </div>
 
   <div id="end" class="end hidden">
     <h1 id="endTitle">VICTOIRE !</h1>
@@ -489,6 +579,8 @@ let equippedWeapon = { ...weaponTypes[0], rarity: rarities[0] };
 let shotCooldown = 0;
 let aimX = innerWidth / 2;
 let aimY = innerHeight / 2;
+let mobileMove = { x: 0, y: 0 };
+let mobileFiring = false;
 let gamepadAimActive = false;
 let previousGamepadButtons = [];
 let onlineClient = null;
@@ -557,6 +649,7 @@ function makeWorld() {
 function startGame(isOnline = false) {
   running = true;
   onlineMatch = isOnline;
+  document.getElementById('mobileControls').classList.remove('hidden');
   onlineTeammate = null;
   menu.classList.add('hidden');
   endScreen.classList.add('hidden');
@@ -599,6 +692,85 @@ canvas.addEventListener('mousemove', event => {
   if (player) player.angle = Math.atan2(event.clientX - innerWidth / 2, innerHeight * .72 - event.clientY);
 });
 canvas.addEventListener('mousedown', shoot);
+
+const moveStick = document.getElementById('moveStick');
+const moveKnob = document.getElementById('moveKnob');
+let movePointerId = null;
+
+function updateMoveStick(event) {
+  const rect = moveStick.getBoundingClientRect();
+  const centerX = rect.left + rect.width / 2;
+  const centerY = rect.top + rect.height / 2;
+  let dx = event.clientX - centerX;
+  let dy = event.clientY - centerY;
+  const radius = rect.width * .34;
+  const distance = Math.hypot(dx, dy);
+  if (distance > radius) {
+    dx = dx / distance * radius;
+    dy = dy / distance * radius;
+  }
+  moveKnob.style.transform = `translate(${dx}px, ${dy}px)`;
+  mobileMove.x = dx / radius;
+  mobileMove.y = -dy / radius;
+}
+
+moveStick.addEventListener('pointerdown', event => {
+  movePointerId = event.pointerId;
+  moveStick.setPointerCapture(event.pointerId);
+  updateMoveStick(event);
+});
+moveStick.addEventListener('pointermove', event => {
+  if (event.pointerId === movePointerId) updateMoveStick(event);
+});
+function resetMoveStick(event) {
+  if (event.pointerId !== movePointerId) return;
+  movePointerId = null;
+  mobileMove.x = 0;
+  mobileMove.y = 0;
+  moveKnob.style.transform = 'translate(0, 0)';
+}
+moveStick.addEventListener('pointerup', resetMoveStick);
+moveStick.addEventListener('pointercancel', resetMoveStick);
+
+const fireButton = document.getElementById('fireButton');
+fireButton.addEventListener('pointerdown', event => {
+  event.preventDefault();
+  fireButton.setPointerCapture(event.pointerId);
+  mobileFiring = true;
+  shoot();
+});
+fireButton.addEventListener('pointerup', () => { mobileFiring = false; });
+fireButton.addEventListener('pointercancel', () => { mobileFiring = false; });
+
+document.getElementById('reloadButton').addEventListener('pointerdown', event => {
+  event.preventDefault();
+  reload();
+});
+document.getElementById('chestButton').addEventListener('pointerdown', event => {
+  event.preventDefault();
+  openNearbyChest();
+});
+
+function updateTouchAim(event) {
+  const touch = event.touches[0];
+  if (!touch) return;
+  aimX = touch.clientX;
+  aimY = touch.clientY;
+}
+canvas.addEventListener('touchstart', event => {
+  if (!running) return;
+  event.preventDefault();
+  updateTouchAim(event);
+  mobileFiring = true;
+  shoot();
+}, { passive: false });
+canvas.addEventListener('touchmove', event => {
+  if (!running) return;
+  event.preventDefault();
+  updateTouchAim(event);
+}, { passive: false });
+canvas.addEventListener('touchend', () => { mobileFiring = false; });
+canvas.addEventListener('touchcancel', () => { mobileFiring = false; });
 
 function getClientId() {
   return crypto.randomUUID();
@@ -910,6 +1082,7 @@ function update(dt) {
   if (!running) return;
   elapsed += dt;
   shotCooldown = Math.max(0, shotCooldown - dt);
+  if (mobileFiring) shoot();
   zoneTime -= dt;
   if (zoneTime <= 0) {
     zoneTime = 30;
@@ -946,10 +1119,10 @@ function update(dt) {
     player.angle = Math.atan2(aimX - innerWidth / 2, innerHeight * .72 - aimY);
   }
   let forward = Math.max(-1, Math.min(1,
-    (keys.w || keys.arrowup ? 1 : 0) - (keys.s || keys.arrowdown ? 1 : 0) + stickForward
+    (keys.w || keys.arrowup ? 1 : 0) - (keys.s || keys.arrowdown ? 1 : 0) + stickForward + mobileMove.y
   ));
   let side = Math.max(-1, Math.min(1,
-    (keys.d || keys.arrowright ? 1 : 0) - (keys.a || keys.arrowleft ? 1 : 0) + stickSide
+    (keys.d || keys.arrowright ? 1 : 0) - (keys.a || keys.arrowleft ? 1 : 0) + stickSide + mobileMove.x
   ));
   const moveLength = Math.hypot(forward, side) || 1;
   const fx = Math.sin(player.angle), fz = Math.cos(player.angle);
@@ -1013,6 +1186,8 @@ function update(dt) {
 
 function finish(win) {
   running = false;
+  mobileFiring = false;
+  document.getElementById('mobileControls').classList.add('hidden');
   if (onlineMatch && onlineClient) {
     lobbyRequest('/api/party/leave', { id: onlineClient.id })
       .then(() => { onlineParty = null; onlineMatch = false; renderParty(); })
@@ -1315,6 +1490,10 @@ function loop(timestamp) {
   update(dt);
   draw();
   requestAnimationFrame(loop);
+
+  if ('serviceWorker' in navigator && location.protocol !== 'file:') {
+    navigator.serviceWorker.register('./sw.js').catch(() => {});
+  }
 }
 requestAnimationFrame(loop);
 
